@@ -1,0 +1,62 @@
+services:
+  db-honcharuk:
+    image: mysql:8.4
+    container_name: db-honcharuk
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+    volumes:
+      - dbdata:/var/lib/mysql
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+
+  wordpress-honcharuk:
+    depends_on:
+      db-honcharuk:
+        condition: service_healthy
+    image: wordpress:php8.3-fpm-alpine
+    container_name: wordpress-honcharuk
+    restart: unless-stopped
+    environment:
+      WORDPRESS_DB_HOST: db-honcharuk:3306
+      WORDPRESS_DB_USER: ${MYSQL_USER}
+      WORDPRESS_DB_PASSWORD: ${MYSQL_PASSWORD}
+      WORDPRESS_DB_NAME: ${MYSQL_DATABASE}
+    volumes:
+      - wordpress:/var/www/html
+    networks:
+      - app-network
+
+  webserver-honcharuk:
+    depends_on:
+      - wordpress-honcharuk
+    image: nginx:stable-alpine
+    container_name: webserver-honcharuk
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:80:80"
+      - "127.0.0.1:443:443"
+      - "192.168.50.1:80:80"
+      - "192.168.50.1:443:443"
+    volumes:
+      - wordpress:/var/www/html:ro
+      - ./nginx-conf:/etc/nginx/conf.d:ro
+    networks:
+      - app-network
+
+volumes:
+  wordpress:
+  dbdata:
+
+networks:
+  app-network:
+    driver: bridge

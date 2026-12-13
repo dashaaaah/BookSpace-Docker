@@ -1,0 +1,8 @@
+.env
+*.key
+*.crt
+*.pem
+*.sql
+*.sql.gz
+*.log
+export/
